@@ -23,10 +23,10 @@
 
 // ===================== KONFIGURASI =====================
 #ifndef WIFI_SSID
-#define WIFI_SSID "ISI_NAMA_WIFI"
+#define WIFI_SSID "INDI"
 #endif
 #ifndef WIFI_PASS
-#define WIFI_PASS "ISI_PASSWORD_WIFI"
+#define WIFI_PASS "malehmah"
 #endif
 #ifndef CITY_NAME
 #define CITY_NAME "PADANG"
