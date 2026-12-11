@@ -149,20 +149,20 @@ bool connectWiFi() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
-  Serial.printf("[WiFi] Mulai koneksi ke SSID: %s\\n", WIFI_SSID);
+  Serial.printf("[WiFi] Mulai koneksi ke SSID: %s\n", WIFI_SSID);
   WiFi.begin(WIFI_SSID,WIFI_PASS);
   WiFi.setTxPower(WIFI_POWER_8_5dBm);
   uint32_t start=millis(), lastLog=0;
   while(WiFi.status()!=WL_CONNECTED && millis()-start<20000) {
     if(millis()-lastLog>=2000) {
       lastLog=millis();
-      Serial.printf("[WiFi] Menunggu... status=%d\\n", (int)WiFi.status());
+      Serial.printf("[WiFi] Menunggu... status=%d\n", (int)WiFi.status());
     }
     delay(100);
   }
   bool ok=WiFi.status()==WL_CONNECTED;
-  if(ok) Serial.printf("[WiFi] Terhubung, IP=%s RSSI=%d dBm\\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
-  else Serial.printf("[WiFi] GAGAL, status=%d\\n", (int)WiFi.status());
+  if(ok) Serial.printf("[WiFi] Terhubung, IP=%s RSSI=%d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  else Serial.printf("[WiFi] GAGAL, status=%d\n", (int)WiFi.status());
   return ok;
 }
 bool fetchWeather() {
@@ -176,11 +176,11 @@ bool fetchWeather() {
   HTTPClient http; http.setConnectTimeout(8000); http.setTimeout(10000);
   if(!http.begin(client,url)) { Serial.println("[HTTP] http.begin gagal"); return false; }
   int status=http.GET();
-  if(status!=HTTP_CODE_OK){ Serial.printf("HTTP error: %d\n",status); http.end(); return false; }
+  if(status!=HTTP_CODE_OK){ Serial.printf("[HTTP] Error: %d\n",status); http.end(); return false; }
   String payload=http.getString(); http.end();
   JsonDocument doc;
   DeserializationError jsonErr=deserializeJson(doc,payload);
-  if(jsonErr) { Serial.printf("[JSON] Gagal parse: %s\\n", jsonErr.c_str()); return false; }
+  if(jsonErr) { Serial.printf("[JSON] Gagal parse: %s\n", jsonErr.c_str()); return false; }
   JsonObject cur=doc["current"];
   if(cur.isNull()) return false;
   Weather next;
@@ -217,11 +217,11 @@ void setup() {
   delay(1200);
   Serial.println();
   Serial.println("=== WEATHER STATION BOOT ===");
-  Serial.printf("[BOOT] Reset reason: %d\\n", (int)esp_reset_reason());
+  Serial.printf("[BOOT] Reset reason: %d\n", (int)esp_reset_reason());
   backlightBegin(220);
   bool displayOk=gfx->begin();
-  Serial.printf("[TFT] gfx->begin(): %s\\n", displayOk ? "OK" : "GAGAL");
-  Serial.printf("[TFT] Ukuran logis: %d x %d\\n", gfx->width(), gfx->height());
+  Serial.printf("[TFT] gfx->begin(): %s\n", displayOk ? "OK" : "GAGAL");
+  Serial.printf("[TFT] Ukuran logis: %d x %d\n", gfx->width(), gfx->height());
   gfx->setUTF8Print(false);
   showStartupScreen();
   online=fetchWeather();
