@@ -145,12 +145,28 @@ void drawScreen() {
 }
 bool connectWiFi() {
   if (WiFi.status()==WL_CONNECTED) return true;
-  WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.begin(WIFI_SSID,WIFI_PASS);
-  uint32_t start=millis();
-  while(WiFi.status()!=WL_CONNECTED && millis()-start<15000) delay(250);
-  return WiFi.status()==WL_CONNECTED;
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.setAutoReconnect(true);
+  Serial.printf("[WiFi] Mulai koneksi ke SSID: %s\\n", WIFI_SSID);
+  WiFi.begin(WIFI_SSID,WIFI_PASS);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+  uint32_t start=millis(), lastLog=0;
+  while(WiFi.status()!=WL_CONNECTED && millis()-start<20000) {
+    if(millis()-lastLog>=2000) {
+      lastLog=millis();
+      Serial.printf("[WiFi] Menunggu... status=%d\\n", (int)WiFi.status());
+    }
+    delay(100);
+  }
+  bool ok=WiFi.status()==WL_CONNECTED;
+  if(ok) Serial.printf("[WiFi] Terhubung, IP=%s RSSI=%d dBm\\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  else Serial.printf("[WiFi] GAGAL, status=%d\\n", (int)WiFi.status());
+  return ok;
 }
 bool fetchWeather() {
+  Serial.println("[Cuaca] Memulai pengambilan data...");
   if(!connectWiFi()) return false;
   String url="https://api.open-meteo.com/v1/forecast?latitude="+String(LATITUDE,4)+
     "&longitude="+String(LONGITUDE,4)+
@@ -158,12 +174,13 @@ bool fetchWeather() {
     "&hourly=precipitation_probability&forecast_days=1&timezone=auto&wind_speed_unit=kmh";
   WiFiClientSecure client; client.setInsecure();
   HTTPClient http; http.setConnectTimeout(8000); http.setTimeout(10000);
-  if(!http.begin(client,url)) return false;
+  if(!http.begin(client,url)) { Serial.println("[HTTP] http.begin gagal"); return false; }
   int status=http.GET();
   if(status!=HTTP_CODE_OK){ Serial.printf("HTTP error: %d\n",status); http.end(); return false; }
   String payload=http.getString(); http.end();
   JsonDocument doc;
-  if(deserializeJson(doc,payload)) return false;
+  DeserializationError jsonErr=deserializeJson(doc,payload);
+  if(jsonErr) { Serial.printf("[JSON] Gagal parse: %s\\n", jsonErr.c_str()); return false; }
   JsonObject cur=doc["current"];
   if(cur.isNull()) return false;
   Weather next;
@@ -186,14 +203,31 @@ bool fetchWeather() {
   next.rain=best; next.valid=true; wx=next;
   return true;
 }
-void setup() {
-  Serial.begin(115200); backlightBegin(220);
-  if(!gfx->begin()) Serial.println("gfx->begin() gagal");
-  gfx->setUTF8Print(false);
+void showStartupScreen() {
+  // Tes panel tiga warna: memastikan inisialisasi TFT berjalan sebelum Wi-Fi.
+  gfx->fillScreen(0xF800); delay(180);
+  gfx->fillScreen(0x07E0); delay(180);
+  gfx->fillScreen(0x001F); delay(180);
   gfx->fillScreen(BG);
   centered(u8g2_font_helvB10_tf,BLUE,210,60,"WEATHER STATION");
-  centered(u8g2_font_helvR08_tf,GRAY,210,84,"Menghubungkan...");
-  online=fetchWeather(); drawScreen(); lastUpdate=millis();
+  centered(u8g2_font_helvR08_tf,GRAY,210,84,"Memulai ESP32-C3...");
+}
+void setup() {
+  Serial.begin(115200);
+  delay(1200);
+  Serial.println();
+  Serial.println("=== WEATHER STATION BOOT ===");
+  Serial.printf("[BOOT] Reset reason: %d\\n", (int)esp_reset_reason());
+  backlightBegin(220);
+  bool displayOk=gfx->begin();
+  Serial.printf("[TFT] gfx->begin(): %s\\n", displayOk ? "OK" : "GAGAL");
+  Serial.printf("[TFT] Ukuran logis: %d x %d\\n", gfx->width(), gfx->height());
+  gfx->setUTF8Print(false);
+  showStartupScreen();
+  online=fetchWeather();
+  drawScreen();
+  lastUpdate=millis();
+  Serial.println("[BOOT] Setup selesai");
 }
 void loop() {
   uint32_t interval=online?REFRESH_MS:RETRY_MS;
