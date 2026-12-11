@@ -64,7 +64,7 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 // Untuk SPI lebih cepat bisa diganti ke Arduino_ESP32SPI (butuh GFX Library terbaru).
 Arduino_DataBus *bus = new Arduino_HWSPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
 // Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
-Arduino_GFX *gfx = new Arduino_ST7789(bus, TFT_RST, ROTATION, true /* IPS */,
+Arduino_GFX *gfx = new Arduino_NV3007(bus, TFT_RST, ROTATION, true /* IPS */,
                                       PANEL_W, PANEL_H,
                                       COL_OFFSET1, ROW_OFFSET1, COL_OFFSET2, ROW_OFFSET2);
 
