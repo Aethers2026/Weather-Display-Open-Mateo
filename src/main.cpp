@@ -57,8 +57,8 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 #define ROTATION     3
 #define COL_OFFSET1  12
 #define ROW_OFFSET1  0
-#define COL_OFFSET2  15
-#define ROW_OFFSET2  0
+#define COL_OFFSET2  12
+#define ROW_OFFSET2  12
 
 // Arduino_HWSPI memakai SPIClass bawaan Arduino -> paling aman lintas versi core (2.x maupun 3.x).
 // Untuk SPI lebih cepat bisa diganti ke Arduino_ESP32SPI (butuh GFX Library terbaru).
@@ -190,7 +190,7 @@ void drawIconWind(int cx, int cy, uint16_t col) {
   gfx->fillRoundRect(cx - 10, cy - 7, 15, 3, 1, col);
   gfx->fillRoundRect(cx - 10, cy - 1, 21, 3, 1, col);
   gfx->fillRoundRect(cx - 10, cy + 5, 11, 3, 1, col);
-  gfx->drawCircle(cx + 7, cy - 7, 3, col);
+  gfx->drawCircle(cx + 8, cy - 6, 3, col);
   gfx->drawCircle(cx + 13, cy + 1, 3, col);
 }
 void drawIconRain(int cx, int cy, uint16_t col) {
