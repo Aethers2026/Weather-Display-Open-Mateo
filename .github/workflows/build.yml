@@ -27,10 +27,20 @@ jobs:
           fi
       - name: Build firmware
         run: pio run
+      - name: Merge BIN
+        run: |
+          pip install esptool
+          B=.pio/build/esp32-c3-devkitm-1
+          A=$(find ~/.platformio/packages -name boot_app0.bin | head -1)
+          test -n "$A"
+          esptool --chip esp32c3 merge-bin -o merged.bin \
+            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin \
+            0xe000 "$A" 0x10000 $B/firmware.bin
+
       - name: Upload firmware BIN
         uses: actions/upload-artifact@v4
         with:
           name: weather-station-esp32-c3
-          path: .pio/build/esp32-c3-devkitm-1/firmware.bin
+          path: merged.bin
           if-no-files-found: error
           retention-days: 30
