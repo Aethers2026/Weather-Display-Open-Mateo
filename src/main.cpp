@@ -155,26 +155,66 @@ const char* weatherDesc(int c) {
   return "Tidak Diketahui";
 }
 
-void drawWeatherIcon(int cx, int cy, int code, bool day) {
+// Ikon digambar di canvas (buffer RAM) lalu dikirim sekaligus agar tidak berkedip.
+#define ICON_X 10
+#define ICON_Y 30
+#define ICON_W 80
+#define ICON_H 72
+#define FRAME_MS 100
+Arduino_Canvas *icon = new Arduino_Canvas(ICON_W, ICON_H, gfx, ICON_X, ICON_Y);
+bool iconReady = false;
+uint32_t frameNo = 0;
+
+void drawCloud(int cx, int cy, uint16_t col) {
+  icon->fillCircle(cx-10,cy+1,10,col); icon->fillCircle(cx+1,cy-6,13,col);
+  icon->fillCircle(cx+13,cy+2,9,col);  icon->fillRoundRect(cx-19,cy+1,42,12,5,col);
+}
+
+void drawWeatherIcon(int code, bool day, uint32_t f) {
+  if (!iconReady) return;
   bool sunny=(code==0||code==1), partly=(code==2);
   bool fog=(code==45||code==48);
   bool rain=((code>=51&&code<=67)||(code>=80&&code<=82));
   bool snow=((code>=71&&code<=77)||code==85||code==86);
   bool storm=(code>=95);
-  if(sunny||partly) {
-    uint16_t sun=day?COL_TEMP:COL_RAIN;
+  const int cx=40, cy=35;
+  int drift=(int)roundf(3*sinf(f*0.15f));          // awan bergeser pelan
+
+  icon->fillScreen(COL_BG);
+  if (sunny||partly) {
     int sx=cx-(partly?8:0), sy=cy-(partly?5:0);
-    gfx->fillCircle(sx,sy,12,sun);
-    for(int a=0;a<8;a++){float q=a*0.785398f;gfx->drawLine(sx+16*cosf(q),sy+16*sinf(q),sx+22*cosf(q),sy+22*sinf(q),sun);}
+    if (day) {                                       // matahari: sinar berputar
+      icon->fillCircle(sx,sy,12,COL_TEMP);
+      for (int a=0;a<8;a++) {
+        float q=a*0.785398f+f*0.06f;
+        icon->drawLine(sx+16*cosf(q),sy+16*sinf(q),sx+22*cosf(q),sy+22*sinf(q),COL_TEMP);
+      }
+    } else {                                         // bulan sabit + bintang berkelip
+      icon->fillCircle(sx,sy,13,COL_RAIN);
+      icon->fillCircle(sx+7,sy-5,11,COL_BG);
+      if ((f/5)%2)   icon->fillCircle(sx+18,sy-12,2,COL_WHITE);
+      if ((f/7)%2)   icon->fillCircle(sx-19,sy-6,1,COL_WHITE);
+      if ((f/9)%2==0) icon->fillCircle(sx+20,sy+9,1,COL_WHITE);
+    }
   }
-  if(!sunny||partly) {
-    gfx->fillCircle(cx-10,cy+1,10,COL_GRAY); gfx->fillCircle(cx+1,cy-6,13,COL_GRAY);
-    gfx->fillCircle(cx+13,cy+2,9,COL_GRAY); gfx->fillRoundRect(cx-19,cy+1,42,12,5,COL_GRAY);
+  if (partly)      drawCloud(cx+4+drift, cy+5, COL_GRAY);
+  else if (!sunny) drawCloud(cx+drift, cy, COL_GRAY);
+
+  for (int i=0;i<3;i++) {
+    int fall=(f*2+i*4)%12;                           // posisi jatuh tiap tetes
+    if (rain||storm) icon->drawLine(cx-10+i*12-fall/3, cy+15+fall, cx-13+i*12-fall/3, cy+21+fall, COL_HUM);
+    if (snow) icon->fillCircle(cx-12+i*12+(int)(2*sinf(f*0.3f+i)), cy+16+(f+i*4)%12, 2, COL_WHITE);
   }
-  if(rain||storm) for(int i=0;i<3;i++) gfx->drawLine(cx-12+i*12,cy+16,cx-16+i*12,cy+24,COL_HUM);
-  if(snow) for(int i=0;i<3;i++) gfx->fillCircle(cx-12+i*12,cy+20,2,COL_WHITE);
-  if(fog){gfx->drawFastHLine(cx-20,cy+17,40,COL_GRAY);gfx->drawFastHLine(cx-15,cy+22,30,COL_GRAY);}
-  if(storm) gfx->drawLine(cx+4,cy+13,cx-2,cy+25,COL_TEMP);
+  if (fog) {
+    icon->drawFastHLine(cx-20+drift*2,cy+17,40,COL_GRAY);
+    icon->drawFastHLine(cx-15-drift*2,cy+22,30,COL_GRAY);
+  }
+  if (storm && f%20<3) {                             // kilat sesekali
+    icon->drawLine(cx+4,cy+10,cx-2,cy+20,COL_TEMP);
+    icon->drawLine(cx-2,cy+20,cx+3,cy+20,COL_TEMP);
+    icon->drawLine(cx+3,cy+20,cx-3,cy+32,COL_TEMP);
+  }
+  icon->flush();
 }
 
 bool isRainCode(int c) {
@@ -241,7 +281,7 @@ void drawAll() {
   }
 
   // --- kolom kiri: icon + deskripsi ---
-  drawWeatherIcon(50, 65, wx.code, wx.isDay);
+  drawWeatherIcon(wx.code, wx.isDay, frameNo);
   drawTextCenter(u8g2_font_helvB10_tf, COL_WHITE, 50, 126, weatherDesc(wx.code));
 
   // --- kolom tengah: suhu ---
@@ -386,6 +426,7 @@ void setup() {
   Serial.printf("[TFT] gfx->begin(): %s\\n",displayOk?"OK":"GAGAL");
   Serial.printf("[TFT] Resolusi: %d x %d\\n",gfx->width(),gfx->height());
   gfx->setUTF8Print(false);
+  iconReady = icon->begin(GFX_SKIP_OUTPUT_BEGIN);   // layar sudah di-begin di atas
   gfx->fillScreen(0xF800); delay(150);
   gfx->fillScreen(0x07E0); delay(150);
   gfx->fillScreen(0x001F); delay(150);
@@ -408,5 +449,10 @@ void loop() {
     interval = online ? REFRESH_MS : RETRY_MS;
     if (online || wasOnline) drawAll();   // saat tetap offline, layar tidak digambar ulang
   }
-  delay(200);
+  static uint32_t lastFrame = 0;
+  if (wx.valid && millis() - lastFrame >= FRAME_MS) {
+    lastFrame = millis();
+    drawWeatherIcon(wx.code, wx.isDay, ++frameNo);
+  }
+  delay(10);
 }
