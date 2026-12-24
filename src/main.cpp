@@ -56,8 +56,8 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 #define PANEL_H      420
 #define ROTATION     3
 #define COL_OFFSET1  12
-#define ROW_OFFSET1  0
-#define COL_OFFSET2  0
+#define ROW_OFFSET1  12
+#define COL_OFFSET2  12
 #define ROW_OFFSET2  0
 
 // Arduino_HWSPI memakai SPIClass bawaan Arduino -> paling aman lintas versi core (2.x maupun 3.x).
