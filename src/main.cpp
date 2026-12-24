@@ -50,14 +50,14 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 #define TFT_MOSI  6
 #define TFT_BL    3
 
-// Panel native 142 (lebar) x 420 (tinggi). Rotation 1 = landscape 420x142.
+// Panel native 142 (lebar) x 428 (tinggi). Rotation 1 = landscape 428x142.
 // Jika gambar bergeser / ada garis kosong, ubah offset di bawah ini.
 #define PANEL_W      142
-#define PANEL_H      420
+#define PANEL_H      428
 #define ROTATION     3
 #define COL_OFFSET1  12
-#define ROW_OFFSET1  12
-#define COL_OFFSET2  12
+#define ROW_OFFSET1  0
+#define COL_OFFSET2  14
 #define ROW_OFFSET2  0
 
 // Arduino_HWSPI memakai SPIClass bawaan Arduino -> paling aman lintas versi core (2.x maupun 3.x).
