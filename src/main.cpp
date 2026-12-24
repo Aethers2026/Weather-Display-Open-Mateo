@@ -54,7 +54,7 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 // Jika gambar bergeser / ada garis kosong, ubah offset di bawah ini.
 #define PANEL_W      142
 #define PANEL_H      420
-#define ROTATION     2
+#define ROTATION     3
 #define COL_OFFSET1  12
 #define ROW_OFFSET1  0
 #define COL_OFFSET2  12
@@ -81,7 +81,7 @@ void backlightBegin(uint8_t duty) {
   ledcWrite(0, duty);
 #endif
 }
-const uint8_t BL_BRIGHTNESS = 120;               // 0-255
+const uint8_t BL_BRIGHTNESS = 100;               // 0-255
 
 // ===================== WARNA =====================
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
