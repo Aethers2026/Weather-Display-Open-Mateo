@@ -54,10 +54,10 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 // Jika gambar bergeser / ada garis kosong, ubah offset di bawah ini.
 #define PANEL_W      142
 #define PANEL_H      420
-#define ROTATION     0
+#define ROTATION     2
 #define COL_OFFSET1  12
 #define ROW_OFFSET1  0
-#define COL_OFFSET2  0
+#define COL_OFFSET2  12
 #define ROW_OFFSET2  0
 
 // Arduino_HWSPI memakai SPIClass bawaan Arduino -> paling aman lintas versi core (2.x maupun 3.x).
