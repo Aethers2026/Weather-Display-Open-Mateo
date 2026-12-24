@@ -32,10 +32,10 @@
 #define CITY_NAME "PADANG"
 #endif
 #ifndef LATITUDE
-#define LATITUDE -0.9471
+#define LATITUDE -0.95556
 #endif
 #ifndef LONGITUDE
-#define LONGITUDE 100.4172
+#define LONGITUDE 100.36056
 #endif
 
 const uint32_t REFRESH_MS = 10UL * 60UL * 1000UL;  // update tiap 10 menit
@@ -54,8 +54,8 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 // Jika gambar bergeser / ada garis kosong, ubah offset di bawah ini.
 #define PANEL_W      142
 #define PANEL_H      420
-#define ROTATION     1
-#define COL_OFFSET1  0
+#define ROTATION     0
+#define COL_OFFSET1  12
 #define ROW_OFFSET1  0
 #define COL_OFFSET2  0
 #define ROW_OFFSET2  0
@@ -64,7 +64,7 @@ const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
 // Untuk SPI lebih cepat bisa diganti ke Arduino_ESP32SPI (butuh GFX Library terbaru).
 Arduino_DataBus *bus = new Arduino_HWSPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
 // Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
-Arduino_GFX *gfx = new Arduino_NV3007(bus, TFT_RST, ROTATION, true /* IPS */,
+Arduino_GFX *gfx = new Arduino_NV3007(bus, TFT_RST, ROTATION, false /* IPS */,
                                       PANEL_W, PANEL_H,
                                       COL_OFFSET1, ROW_OFFSET1, COL_OFFSET2, ROW_OFFSET2);
 
@@ -81,7 +81,7 @@ void backlightBegin(uint8_t duty) {
   ledcWrite(0, duty);
 #endif
 }
-const uint8_t BL_BRIGHTNESS = 220;               // 0-255
+const uint8_t BL_BRIGHTNESS = 120;               // 0-255
 
 // ===================== WARNA =====================
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
