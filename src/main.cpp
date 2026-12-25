@@ -389,10 +389,17 @@ void drawPageExtra() {
 
   drawText(u8g2_font_helvR08_tf, COL_GRAY, 172, 36, "PELUANG HUJAN 12 JAM (%)");
   const int base = 122, maxH = 68;
+  for (int step = 1; step <= 8; step++) {          // animasi batang tumbuh
+    for (int i = 0; i < wx.graphCount; i++) {
+      int p = wx.graph[i];
+      int h = max(2, p * maxH / 100 * step / 8);
+      gfx->fillRect(174 + i * 20, base - h, 14, h, p >= RAIN_THRESHOLD ? COL_RAIN : COL_HUM);
+    }
+    delay(30);
+  }
   for (int i = 0; i < wx.graphCount; i++) {
     int x = 174 + i * 20, p = wx.graph[i];
     int h = max(2, p * maxH / 100);
-    gfx->fillRect(x, base - h, 14, h, p >= RAIN_THRESHOLD ? COL_RAIN : COL_HUM);
     snprintf(buf, sizeof(buf), "%d", p);
     drawTextCenter(u8g2_font_helvR08_tf, COL_WHITE, x + 7, base - h - 3, buf);
     snprintf(buf, sizeof(buf), "%02d", (wx.graphStart + i) % 24);
@@ -411,6 +418,7 @@ void drawCell(int i, const char *label, const char *value) {
   gfx->fillRoundRect(x, y, 132, 36, 6, COL_CARD);
   drawText(u8g2_font_helvR08_tf, COL_GRAY, x + 8, y + 13, label);
   drawText(u8g2_font_helvB10_tf, COL_WHITE, x + 8, y + 30, value);
+  delay(35);                                       // efek muncul berurutan
 }
 void formatValue(char *buf, size_t n, const Item &it, float v) {
   if (isnan(v)) snprintf(buf, n, "--");
@@ -443,6 +451,52 @@ void drawPageData(int p) {
     snprintf(buf, sizeof(buf), "%d hPa", LEVELS[l]);
     drawCell(N_LVL, "LEVEL TEKANAN", buf);
   }
+}
+
+// ===================== ANIMASI HEADER =====================
+Arduino_Canvas *mini = new Arduino_Canvas(28, 20, gfx, 100, 1);
+bool miniReady = false;
+
+void drawMiniIcon(int p, uint32_t f) {
+  if (!miniReady || p == 0) return;                // halaman 1 sudah punya ikon besar
+  mini->fillScreen(COL_BG);
+  if (p == 1) {                                    // tetes hujan jatuh
+    for (int i = 0; i < 3; i++) {
+      int y = (f * 2 + i * 6) % 16;
+      mini->drawLine(8 + i * 7, y, 6 + i * 7, y + 4, COL_HUM);
+    }
+  } else if (p < P_DAY) {                          // kincir angin berputar
+    for (int a = 0; a < 3; a++) {
+      float q = a * 2.0944f + f * 0.35f;
+      mini->drawLine(14, 10, 14 + 9 * cosf(q), 10 + 9 * sinf(q), COL_WIND);
+    }
+    mini->fillCircle(14, 10, 2, COL_WHITE);
+  } else if (p < P_AIR) {                          // matahari berputar
+    mini->fillCircle(14, 10, 4, COL_TEMP);
+    for (int a = 0; a < 8; a++) {
+      float q = a * 0.785398f + f * 0.1f;
+      mini->drawLine(14 + 6 * cosf(q), 10 + 6 * sinf(q), 14 + 9 * cosf(q), 10 + 9 * sinf(q), COL_TEMP);
+    }
+  } else if (p == P_AIR) {                         // partikel udara melayang
+    for (int i = 0; i < 5; i++)
+      mini->fillCircle((f + i * 7) % 28, 10 + (int)(7 * sinf(f * 0.2f + i * 2)), 1 + i % 2, COL_WIND);
+  } else if (p == P_SUN) {                         // matahari terbit
+    int y = 18 - (f % 24) / 2;
+    mini->fillCircle(14, y, 6, COL_TEMP);
+    mini->fillRect(0, 15, 28, 5, COL_BG);
+    mini->drawFastHLine(2, 15, 24, COL_GRAY);
+  } else if (p == P_SEA) {                         // ombak bergerak
+    for (int x = 0; x < 28; x++) {
+      int y = (int)(3 * sinf((x + f * 2) * 0.4f));
+      mini->drawFastVLine(x, 10 + y, 2, COL_HUM);
+      mini->drawFastVLine(x, 16 + y, 2, COL_ACCENT);
+    }
+  } else {                                         // balon udara naik
+    int y = 16 - (f % 32) / 3;
+    mini->fillCircle(14, y - 2, 5, COL_RAIN);
+    mini->drawLine(14, y + 3, 14, y + 7, COL_GRAY);
+  }
+  mini->flush();
 }
 
 void drawLoading(const char *msg) {
@@ -683,6 +737,7 @@ void setup() {
   Serial.printf("[TFT] Resolusi: %d x %d\n",gfx->width(),gfx->height());
   gfx->setUTF8Print(false);
   iconReady = icon->begin(GFX_SKIP_OUTPUT_BEGIN);   // layar sudah di-begin di atas
+  miniReady = mini->begin(GFX_SKIP_OUTPUT_BEGIN);
   gfx->fillScreen(0xF800); delay(150);
   gfx->fillScreen(0x07E0); delay(150);
   gfx->fillScreen(0x001F); delay(150);
@@ -715,11 +770,16 @@ void loop() {
     if (wx.valid && clockText(now, sizeof(now)) && strcmp(now, shown) != 0) {
       strcpy(shown, now);
       drawHeader();
+      drawMiniIcon(page, frameNo);
     }
   }
-  if (wx.valid && page == 0 && millis() - lastFrame >= FRAME_MS) {
+  if (wx.valid && millis() - lastFrame >= FRAME_MS) {
     lastFrame = millis();
-    drawWeatherIcon(wx.code, wx.isDay, ++frameNo);
+    frameNo++;
+    if (page == 0) drawWeatherIcon(wx.code, wx.isDay, frameNo);
+    drawMiniIcon(page, frameNo);
+    int w = min((uint32_t)400, (uint32_t)((millis() - lastPage) * 400 / PAGE_MS));
+    gfx->fillRect(10, 23, w, 2, COL_ACCENT);       // progres menuju halaman berikutnya
   }
   delay(10);
 }
