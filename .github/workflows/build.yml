@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -26,6 +26,10 @@ jobs:
             cp include/config.example.h include/config.h
           fi
       - name: Build firmware
+        env:
+          PLATFORMIO_BUILD_FLAGS: >-
+            -DFW_VERSION=${{ github.run_number }}
+            '-DOTA_REPO="${{ github.repository }}"'
         run: pio run
       - name: Merge BIN
         run: |
@@ -44,3 +48,13 @@ jobs:
           path: merged.bin
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish release untuk OTA
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp .pio/build/esp32-c3-devkitm-1/firmware.bin firmware.bin
+          echo "${{ github.run_number }}" > version.txt
+          gh release create "v${{ github.run_number }}" firmware.bin version.txt merged.bin \
+            --title "v${{ github.run_number }}" --notes "Build otomatis" --latest

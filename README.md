@@ -37,3 +37,10 @@ Edit include/config.h. File ini tidak dilacak Git agar kata sandi tidak ikut ter
 | Backlight | 3 |
 
 Panel dikonfigurasi 142×420, rotasi landscape. Sesuaikan offset/driver jika modul layar berbeda.
+
+## Update OTA
+
+Setiap push ke main membuat GitHub Release baru. Perangkat mengecek versi saat boot dan tiap 10 menit, lalu menampilkan layar update. Tekan BOOT (GPIO9) untuk memasang.
+
+- Repo harus public.
+- Flash pertama wajib lewat USB memakai merged.bin (alamat 0x0) karena tabel partisi berubah.

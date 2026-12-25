@@ -113,56 +113,12 @@ const Item CUR[] = {
   {"cloud_cover_low","AWAN RENDAH","%",0}, {"cloud_cover_mid","AWAN SEDANG","%",0}, {"cloud_cover_high","AWAN TINGGI","%",0},
   {"wind_direction_10m","ARAH ANGIN","der",0}, {"wind_gusts_10m","HEMBUSAN","km/j",0}, {"wind_speed_80m","ANGIN 80 m","km/j",0},
   {"wind_speed_120m","ANGIN 120 m","km/j",0}, {"shortwave_radiation","RADIASI","W/m2",0}, {"uv_index_clear_sky","UV TANPA AWAN","",1},
-  // Tanah dan radiasi
-  {"soil_temperature_0cm","SUHU TANAH 0","C",1}, {"soil_temperature_6cm","SUHU TANAH 6","C",1}, {"soil_moisture_0_to_1cm","AIR TANAH 0-1","m3",2},
-  {"soil_moisture_3_to_9cm","AIR TANAH 3-9","m3",2}, {"evapotranspiration","EVAPOTRANS.","mm",2}, {"vapour_pressure_deficit","DEFISIT UAP","kPa",2},
-  {"direct_radiation","RAD. LANGSUNG","W/m2",0}, {"diffuse_radiation","RAD. BAUR","W/m2",0}, {"freezing_level_height","TINGGI BEKU","m",0},
-  // Ketinggian, tanah dalam, radiasi lain
-  {"temperature_80m","SUHU 80 m","C",1}, {"temperature_120m","SUHU 120 m","C",1}, {"temperature_180m","SUHU 180 m","C",1},
-  {"wind_speed_180m","ANGIN 180 m","km/j",0}, {"wind_direction_80m","ARAH 80 m","der",0}, {"wind_direction_120m","ARAH 120 m","der",0},
-  {"wind_direction_180m","ARAH 180 m","der",0}, {"snowfall","SALJU","cm",1}, {"snow_depth","TEBAL SALJU","m",2},
-  {"soil_temperature_18cm","SUHU TANAH 18","C",1}, {"soil_temperature_54cm","SUHU TANAH 54","C",1}, {"soil_moisture_1_to_3cm","AIR TANAH 1-3","m3",2},
-  {"soil_moisture_9_to_27cm","AIR TANAH 9-27","m3",2}, {"soil_moisture_27_to_81cm","AIR TANAH 27-81","m3",2}, {"et0_fao_evapotranspiration","ET0 SEKARANG","mm",2},
-  {"direct_normal_irradiance","RAD. NORMAL","W/m2",0}, {"global_tilted_irradiance","RAD. MIRING","W/m2",0}, {"terrestrial_radiation","RAD. ATM. ATAS","W/m2",0},
 };
-const Item DAY[] = {
-  {"temperature_2m_max","SUHU MAKS","C",1}, {"temperature_2m_min","SUHU MIN","C",1}, {"temperature_2m_mean","SUHU RATA2","C",1},
-  {"apparent_temperature_max","TERASA MAKS","C",1}, {"apparent_temperature_min","TERASA MIN","C",1}, {"precipitation_sum","TOTAL HUJAN","mm",1},
-  {"precipitation_hours","JAM HUJAN","jam",0}, {"precipitation_probability_max","PELUANG MAKS","%",0}, {"uv_index_max","UV MAKS","",1},
-  {"wind_speed_10m_max","ANGIN MAKS","km/j",0}, {"wind_gusts_10m_max","HEMBUS MAKS","km/j",0}, {"wind_direction_10m_dominant","ARAH DOMINAN","der",0},
-  {"sunshine_duration","SINAR MATAHARI","dtk",0}, {"daylight_duration","PANJANG SIANG","dtk",0}, {"shortwave_radiation_sum","ENERGI SURYA","MJ",1},
-  {"et0_fao_evapotranspiration","ET0","mm",1},
-  {"apparent_temperature_mean","TERASA RATA2","C",1}, {"rain_sum","TOTAL HUJAN ASLI","mm",1}, {"showers_sum","HUJAN LOKAL","mm",1},
-  {"snowfall_sum","TOTAL SALJU","cm",1}, {"precipitation_probability_mean","PELUANG RATA2","%",0}, {"precipitation_probability_min","PELUANG MIN","%",0},
-  {"uv_index_clear_sky_max","UV CERAH MAKS","",1},
-};
-const Item SEA[] = {
-  {"wave_height","TINGGI OMBAK","m",1}, {"wave_direction","ARAH OMBAK","der",0}, {"wave_period","PERIODE OMBAK","s",1},
-  {"sea_surface_temperature","SUHU LAUT","C",1}, {"river_discharge","DEBIT SUNGAI","m3/s",1},
-};
-const Item LVL[] = {
-  {"temperature","SUHU","C",1}, {"relative_humidity","KELEMBAPAN","%",0}, {"dew_point","TITIK EMBUN","C",1},
-  {"cloud_cover","AWAN","%",0}, {"wind_speed","ANGIN","km/j",0}, {"wind_direction","ARAH ANGIN","der",0},
-  {"geopotential_height","KETINGGIAN","m",0},
-};
-const int LEVELS[] = {1000,975,950,925,900,850,800,700,600,500,400,300,250,200,150,100,70,50,30};
-const int N_SEA = sizeof(SEA) / sizeof(SEA[0]);
-const int N_LVL = sizeof(LVL) / sizeof(LVL[0]);
-const int N_LEVELS = sizeof(LEVELS) / sizeof(LEVELS[0]);
-const Item AIR[] = {
-  {"pm10","PM10","ug",0}, {"pm2_5","PM2.5","ug",0}, {"ozone","OZON","ug",0},
-  {"carbon_monoxide","CO","ug",0}, {"nitrogen_dioxide","NO2","ug",0}, {"sulphur_dioxide","SO2","ug",0},
-  {"dust","DEBU","ug",0}, {"aerosol_optical_depth","AEROSOL","",2}, {"european_aqi","AQI EROPA","",0},
-};
-const int N_CUR = sizeof(CUR) / sizeof(CUR[0]);
-const int N_DAY = sizeof(DAY) / sizeof(DAY[0]);
-const int N_AIR = sizeof(AIR) / sizeof(AIR[0]);
+const int N_CUR = sizeof(CUR) / sizeof(CUR[0]);   // 2 halaman x 9
 
 // ===================== DATA =====================
 struct Weather {
-  float cur[N_CUR], day[N_DAY], air[N_AIR];   // NAN = tidak tersedia
-  float sea[N_SEA], lvl[N_LEVELS][N_LVL];
-  char  sunrise[6] = "--:--", sunset[6] = "--:--";
+  float cur[N_CUR];            // NAN = tidak tersedia
   bool  valid = false;
   float temp = 0, feels = 0, wind = 0;
   int   hum = 0, code = 0;
@@ -207,6 +163,8 @@ void drawTextRight(const uint8_t *font, uint16_t col, int rx, int y, const char 
   gfx->setFont(font);
   drawText(font, col, rx - textW(s), y, s);
 }
+
+#include "ota.h"
 
 // ===================== KODE CUACA =====================
 const char* weatherDesc(int c) {
@@ -408,10 +366,7 @@ void drawPageExtra() {
 }
 
 // ===================== HALAMAN DATA (GRID 3 x 3) =====================
-const int CUR_PAGES = (N_CUR + 8) / 9, DAY_PAGES = (N_DAY + 8) / 9;
-const int P_DAY = 2 + CUR_PAGES, P_AIR = P_DAY + DAY_PAGES, P_SUN = P_AIR + 1;
-const int P_SEA = P_SUN + 1, P_LVL = P_SEA + 1;
-const int PAGE_COUNT = P_LVL + N_LEVELS;
+const int PAGE_COUNT = 4;      // utama, UV+hujan, 2 halaman data
 
 void drawCell(int i, const char *label, const char *value) {
   int x = 10 + (i % 3) * 136, y = 26 + (i / 3) * 39;
@@ -420,36 +375,15 @@ void drawCell(int i, const char *label, const char *value) {
   drawText(u8g2_font_helvB10_tf, COL_WHITE, x + 8, y + 30, value);
   delay(35);                                       // efek muncul berurutan
 }
-void formatValue(char *buf, size_t n, const Item &it, float v) {
-  if (isnan(v)) snprintf(buf, n, "--");
-  else if (strcmp(it.unit, "dtk") == 0) {          // detik -> jam:menit
-    long m = (long)v / 60;
-    snprintf(buf, n, "%ld j %02ld m", m / 60, m % 60);
-  } else snprintf(buf, n, "%.*f %s", it.dec, v, it.unit);
-}
-void drawGrid(const Item *items, const float *val, int from, int total) {
-  char buf[24];
-  for (int i = 0; i < 9 && from + i < total; i++) {
-    formatValue(buf, sizeof(buf), items[from + i], val[from + i]);
-    drawCell(i, items[from + i].label, buf);
-  }
-}
-// Urutan: saat ini, harian, udara, matahari, laut/sungai, lalu 1 halaman per level tekanan
 void drawPageData(int p) {
-  if (p < P_DAY)       drawGrid(CUR, wx.cur, (p - 2) * 9, N_CUR);
-  else if (p < P_AIR)  drawGrid(DAY, wx.day, (p - P_DAY) * 9, N_DAY);
-  else if (p == P_AIR) drawGrid(AIR, wx.air, 0, N_AIR);
-  else if (p == P_SUN) {
-    drawCell(0, "MATAHARI TERBIT", wx.sunrise);
-    drawCell(1, "MATAHARI TERBENAM", wx.sunset);
-  }
-  else if (p == P_SEA) drawGrid(SEA, wx.sea, 0, N_SEA);
-  else {
-    int l = p - P_LVL;
-    char buf[24];
-    drawGrid(LVL, wx.lvl[l], 0, N_LVL);
-    snprintf(buf, sizeof(buf), "%d hPa", LEVELS[l]);
-    drawCell(N_LVL, "LEVEL TEKANAN", buf);
+  char buf[24];
+  int from = (p - 2) * 9;
+  for (int i = 0; i < 9 && from + i < N_CUR; i++) {
+    const Item &it = CUR[from + i];
+    float v = wx.cur[from + i];
+    if (isnan(v)) snprintf(buf, sizeof(buf), "--");
+    else snprintf(buf, sizeof(buf), "%.*f %s", it.dec, v, it.unit);
+    drawCell(i, it.label, buf);
   }
 }
 
@@ -465,54 +399,85 @@ void drawMiniIcon(int p, uint32_t f) {
       int y = (f * 2 + i * 6) % 16;
       mini->drawLine(8 + i * 7, y, 6 + i * 7, y + 4, COL_HUM);
     }
-  } else if (p < P_DAY) {                          // kincir angin berputar
+  } else {                                         // kincir angin berputar
     for (int a = 0; a < 3; a++) {
       float q = a * 2.0944f + f * 0.35f;
       mini->drawLine(14, 10, 14 + 9 * cosf(q), 10 + 9 * sinf(q), COL_WIND);
     }
     mini->fillCircle(14, 10, 2, COL_WHITE);
-  } else if (p < P_AIR) {                          // matahari berputar
-    mini->fillCircle(14, 10, 4, COL_TEMP);
-    for (int a = 0; a < 8; a++) {
-      float q = a * 0.785398f + f * 0.1f;
-      mini->drawLine(14 + 6 * cosf(q), 10 + 6 * sinf(q), 14 + 9 * cosf(q), 10 + 9 * sinf(q), COL_TEMP);
-    }
-  } else if (p == P_AIR) {                         // partikel udara melayang
-    for (int i = 0; i < 5; i++)
-      mini->fillCircle((f + i * 7) % 28, 10 + (int)(7 * sinf(f * 0.2f + i * 2)), 1 + i % 2, COL_WIND);
-  } else if (p == P_SUN) {                         // matahari terbit
-    int y = 18 - (f % 24) / 2;
-    mini->fillCircle(14, y, 6, COL_TEMP);
-    mini->fillRect(0, 15, 28, 5, COL_BG);
-    mini->drawFastHLine(2, 15, 24, COL_GRAY);
-  } else if (p == P_SEA) {                         // ombak bergerak
-    for (int x = 0; x < 28; x++) {
-      int y = (int)(3 * sinf((x + f * 2) * 0.4f));
-      mini->drawFastVLine(x, 10 + y, 2, COL_HUM);
-      mini->drawFastVLine(x, 16 + y, 2, COL_ACCENT);
-    }
-  } else {                                         // balon udara naik
-    int y = 16 - (f % 32) / 3;
-    mini->fillCircle(14, y - 2, 5, COL_RAIN);
-    mini->drawLine(14, y + 3, 14, y + 7, COL_GRAY);
   }
   mini->flush();
 }
 
-void drawLoading(const char *msg) {
+// ===================== BOOT =====================
+const char *bootMsg = nullptr;                     // pesan gagal
+
+// Matahari terbit, awan datang, lalu hujan. Memakai canvas ikon (hemat RAM).
+void bootArt(uint32_t f) {
+  if (!iconReady) return;
+  icon->fillScreen(COL_BG);
+  int sy = max(26, 70 - (int)f * 3);
+  icon->fillCircle(32, sy, 13, COL_TEMP);
+  for (int a = 0; a < 8; a++) {
+    float q = a * 0.785398f + f * 0.08f;
+    icon->drawLine(32 + 17 * cosf(q), sy + 17 * sinf(q), 32 + 23 * cosf(q), sy + 23 * sinf(q), COL_TEMP);
+  }
+  int cx = min(44, -30 + (int)f * 4);
+  drawCloud(cx, 40, COL_GRAY);
+  if (f > 20)
+    for (int i = 0; i < 3; i++) {
+      int y = 55 + (f * 2 + i * 5) % 12;
+      icon->drawLine(cx - 8 + i * 11, y, cx - 11 + i * 11, y + 5, COL_HUM);
+    }
+  gfx->draw16bitRGBBitmap(170, 2, icon->getFramebuffer(), ICON_W, ICON_H);
+}
+
+// Rintik di kiri & kanan layar
+void bootRain(uint32_t f) {
+  static const int16_t X[] = {18, 44, 71, 98, 322, 351, 379, 404};
+  for (int i = 0; i < 8; i++) {
+    int now = (f * 6 + i * 47) % 134, old = ((f - 1) * 6 + i * 47) % 134;
+    gfx->drawLine(X[i], old, X[i] - 2, old + 7, COL_BG);
+    gfx->drawLine(X[i], now, X[i] - 2, now + 7, COL_CARD);
+  }
+}
+
+void bootFrame(uint32_t f) {
+  bootArt(f);
+  bootRain(f);
+  static char last[40] = "";
+  char buf[40];
+  const char *msg = bootMsg ? bootMsg :
+                    WiFi.status() == WL_CONNECTED ? "Mengambil data cuaca" : "Menghubungkan WiFi";
+  snprintf(buf, sizeof(buf), "%s%.*s", msg, (int)(f / 4 % 4), "...");
+  if (f == 1 || strcmp(buf, last) != 0) {
+    strcpy(last, buf);
+    gfx->fillRect(110, 100, 200, 16, COL_BG);
+    drawTextCenter(u8g2_font_helvR08_tf, bootMsg ? COL_ERR : COL_GRAY, 210, 112, buf);
+  }
+  int p = f * 6 % 240;                             // batang bolak-balik
+  if (p > 120) p = 240 - p;
+  gfx->fillRect(132, 126, 156, 2, COL_CARD);
+  gfx->fillRect(132 + p, 126, 36, 2, COL_ACCENT);
+}
+
+void bootIntro() {
   gfx->fillScreen(COL_BG);
-  drawTextCenter(u8g2_font_helvB10_tf, COL_ACCENT, 210, 60, "WEATHER STATION");
-  drawTextCenter(u8g2_font_helvR08_tf, COL_GRAY, 210, 84, msg);
-  gfx->drawRoundRect(130, 98, 160, 6, 3, COL_CARD);
+  const char *title = "WEATHER STATION";
+  gfx->setFont(u8g2_font_helvB10_tf);
+  int x = 210 - textW(title) / 2;
+  char part[20];
+  for (int i = 1; i <= (int)strlen(title); i++) {  // judul muncul per huruf
+    strlcpy(part, title, i + 1);
+    drawText(u8g2_font_helvB10_tf, COL_ACCENT, x, 94, part);
+    bootArt(i);
+    delay(70);
+  }
 }
 
 void drawAll() {
   gfx->fillScreen(COL_BG);
   drawHeader();
-  if (!wx.valid) {
-    drawTextCenter(u8g2_font_helvB10_tf, COL_ERR, 210, 80, "Data belum tersedia");
-    return;
-  }
   if (page == 1) { drawPageExtra(); return; }
   if (page >= 2) { drawPageData(page); return; }
 
@@ -610,39 +575,11 @@ String joinKeys(const Item *items, int n) {
 
 void fetchAir(Weather &n) {
   String url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + String(LATITUDE, 4) +
-               "&longitude=" + String(LONGITUDE, 4) + "&current=us_aqi," + joinKeys(AIR, N_AIR) + "&timezone=auto";
+               "&longitude=" + String(LONGITUDE, 4) + "&current=us_aqi,pm2_5&timezone=auto";
   JsonDocument doc;
   if (!getJson(url, doc)) return;                  // gagal: pakai nilai lama
   n.aqi  = doc["current"]["us_aqi"] | -1;
   n.pm25 = doc["current"]["pm2_5"] | 0.0f;
-  for (int i = 0; i < N_AIR; i++) n.air[i] = doc["current"][AIR[i].key] | NAN;
-}
-
-void fetchSea(Weather &n) {
-  String pos = "?latitude=" + String(LATITUDE, 4) + "&longitude=" + String(LONGITUDE, 4) + "&timezone=auto";
-  JsonDocument doc;                                // 4 item pertama: laut
-  if (getJson("https://marine-api.open-meteo.com/v1/marine" + pos +
-              "&current=" + joinKeys(SEA, N_SEA - 1), doc))
-    for (int i = 0; i < N_SEA - 1; i++) n.sea[i] = doc["current"][SEA[i].key] | NAN;
-  JsonDocument flood;                              // item terakhir: debit sungai
-  if (getJson("https://flood-api.open-meteo.com/v1/flood" + pos +
-              "&daily=river_discharge&forecast_days=1", flood))
-    n.sea[N_SEA - 1] = flood["daily"]["river_discharge"][0] | NAN;
-}
-
-String levelKey(int l, int i) {
-  return String(LVL[i].key) + "_" + String(LEVELS[l]) + "hPa";
-}
-void fetchLevels(Weather &n) {
-  String keys;
-  keys.reserve(4096);
-  for (int l = 0; l < N_LEVELS; l++)
-    for (int i = 0; i < N_LVL; i++) { if (keys.length()) keys += ','; keys += levelKey(l, i); }
-  JsonDocument doc;
-  if (!getJson("https://api.open-meteo.com/v1/forecast?latitude=" + String(LATITUDE, 4) +
-               "&longitude=" + String(LONGITUDE, 4) + "&current=" + keys + "&timezone=auto", doc)) return;
-  for (int l = 0; l < N_LEVELS; l++)
-    for (int i = 0; i < N_LVL; i++) n.lvl[l][i] = doc["current"][levelKey(l, i)] | NAN;
 }
 
 // n berisi data sebelumnya, diperbarui jika berhasil
@@ -652,7 +589,6 @@ bool fetchWeather(Weather &n) {
   String url = "https://api.open-meteo.com/v1/forecast?latitude=" + String(LATITUDE, 4) +
                "&longitude=" + String(LONGITUDE, 4) +
                "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,uv_index," + joinKeys(CUR, N_CUR) +
-               "&daily=sunrise,sunset," + joinKeys(DAY, N_DAY) +
                "&hourly=precipitation_probability"
                "&timezone=auto&forecast_days=2&wind_speed_unit=kmh";
 
@@ -681,12 +617,6 @@ bool fetchWeather(Weather &n) {
   n.rainingNow = isRainCode(n.code);
 
   for (int i = 0; i < N_CUR; i++) n.cur[i] = cur[CUR[i].key] | NAN;
-  for (int i = 0; i < N_DAY; i++) n.day[i] = doc["daily"][DAY[i].key][0] | NAN;
-  const char *rise = doc["daily"]["sunrise"][0] | "";   // "YYYY-MM-DDTHH:MM"
-  const char *set  = doc["daily"]["sunset"][0] | "";
-  if (strlen(rise) >= 16) strlcpy(n.sunrise, rise + 11, sizeof(n.sunrise));
-  if (strlen(set)  >= 16) strlcpy(n.sunset,  set + 11,  sizeof(n.sunset));
-
   JsonArray hp = doc["hourly"]["precipitation_probability"];
   for (int h = curHour; h < (int)hp.size() && h < 24; h++) {
     int p = hp[h] | 0;
@@ -704,8 +634,6 @@ bool fetchWeather(Weather &n) {
   // Jam NTP, zona waktu mengikuti lokasi
   configTime(doc["utc_offset_seconds"] | 25200L, 0, "pool.ntp.org", "time.google.com");
   fetchAir(n);
-  fetchSea(n);
-  fetchLevels(n);
   n.valid = true;
   Serial.printf("[Cuaca] OK %.1f C, RH %d%%, peluang hujan maks %d%%\n",n.temp,n.hum,n.maxProbLeft);
   return true;
@@ -714,13 +642,15 @@ bool fetchWeather(Weather &n) {
 // ===================== TASK JARINGAN =====================
 void networkTask(void *) {
   static NetResult r;                              // static: hemat stack
-  for (float &v : r.data.air) v = NAN;
-  for (float &v : r.data.sea) v = NAN;
-  for (auto &row : r.data.lvl) for (float &v : row) v = NAN;
   for (;;) {
     r.ok = fetchWeather(r.data);
     xQueueOverwrite(netQueue, &r);
-    vTaskDelay(pdMS_TO_TICKS(r.ok ? REFRESH_MS : RETRY_MS));
+    checkUpdate();
+    uint32_t t0 = millis(), tunggu = r.ok ? REFRESH_MS : RETRY_MS;
+    while (otaState != OTA_NONE || millis() - t0 < tunggu) {
+      if (otaState == OTA_RUN) runUpdate();
+      vTaskDelay(pdMS_TO_TICKS(100));
+    }
   }
 }
 
@@ -731,6 +661,7 @@ void setup() {
   Serial.println();
   Serial.println("=== WEATHER STATION BOOT ===");
   Serial.printf("[BOOT] Reset reason: %d\n", (int)esp_reset_reason());
+  pinMode(BOOT_PIN, INPUT_PULLUP);
   backlightBegin(BL_BRIGHTNESS);
   bool displayOk=gfx->begin();
   Serial.printf("[TFT] gfx->begin(): %s\n",displayOk?"OK":"GAGAL");
@@ -738,11 +669,8 @@ void setup() {
   gfx->setUTF8Print(false);
   iconReady = icon->begin(GFX_SKIP_OUTPUT_BEGIN);   // layar sudah di-begin di atas
   miniReady = mini->begin(GFX_SKIP_OUTPUT_BEGIN);
-  gfx->fillScreen(0xF800); delay(150);
-  gfx->fillScreen(0x07E0); delay(150);
-  gfx->fillScreen(0x001F); delay(150);
-
-  drawLoading("Menghubungkan WiFi...");
+  bootIntro();
+  frameNo = 15;        // lanjutkan animasi, jangan ulang dari awal
 
   netQueue = xQueueCreate(1, sizeof(NetResult));
   xTaskCreate(networkTask, "net", 12288, nullptr, 1, nullptr);
@@ -753,11 +681,19 @@ void loop() {
   static uint32_t lastFrame = 0, lastPage = 0, lastClock = 0;
   static char shown[32] = "";
 
+  if (otaLoop()) return;
+
   if (xQueueReceive(netQueue, &r, 0) == pdTRUE) {
-    bool redraw = r.ok || online || !wx.valid;     // tetap offline: tidak digambar ulang
+    bool redraw = r.ok || (online && wx.valid);    // tetap offline: tidak digambar ulang
+    if (r.ok && !wx.valid) lastPage = millis();
     online = r.ok;
     if (r.ok) wx = r.data;
+    else if (!wx.valid) bootMsg = "Gagal, mencoba lagi";
     if (redraw) drawAll();
+  }
+  if (!wx.valid && millis() - lastFrame >= FRAME_MS) {
+    lastFrame = millis();
+    bootFrame(++frameNo);
   }
   if (wx.valid && millis() - lastPage >= PAGE_MS) {
     lastPage = millis();
