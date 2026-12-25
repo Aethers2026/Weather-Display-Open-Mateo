@@ -761,7 +761,7 @@ void loop() {
   }
   if (wx.valid && millis() - lastPage >= PAGE_MS) {
     lastPage = millis();
-    page = (page + 1) % PAGE_COUNT;
+    static uint8_t nx = 1; if (page) page = 0; else { page = nx; nx = nx % (PAGE_COUNT - 1) + 1; }
     drawAll();
   }
   if (millis() - lastClock >= 1000) {              // header hanya saat menit berubah
