@@ -19,6 +19,7 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <math.h>
+#include <time.h>
 #include "config.h"
 
 // ===================== KONFIGURASI =====================
@@ -41,6 +42,8 @@
 const uint32_t REFRESH_MS = 10UL * 60UL * 1000UL;  // update tiap 10 menit
 const uint32_t RETRY_MS   = 30UL * 1000UL;         // ulangi jika gagal
 const int      RAIN_THRESHOLD = 50;                // % -> dianggap "akan hujan"
+const uint32_t PAGE_MS    = 10UL * 1000UL;         // ganti halaman otomatis
+const int      GRAPH_HOURS = 12;
 
 // ===================== PIN =====================
 #define TFT_CS    7
@@ -108,9 +111,17 @@ struct Weather {
   int   nextRainProb = 0;
   int   maxProbLeft = 0;     // probabilitas tertinggi sisa hari ini
   char  updated[6] = "--:--";
+  float uv = 0, pm25 = 0;
+  int   aqi = -1;            // US AQI, -1 = belum ada data
+  int   graphStart = 0, graphCount = 0;
+  uint8_t graph[GRAPH_HOURS] = {0};
 };
-Weather wx;
+Weather wx;                  // hanya dipakai loop() (tampilan)
 bool online = false;
+
+struct NetResult { bool ok; Weather data; };
+QueueHandle_t netQueue;      // task jaringan -> loop()
+uint8_t page = 0;
 
 // ===================== HELPER TEKS =====================
 int textW(const char *s) {
@@ -256,13 +267,76 @@ void drawTile(int x, int y, int w, int h, uint16_t col, int type,
   drawText(u8g2_font_helvB10_tf, COL_WHITE, x + 38, y + 29, value);
 }
 
+bool clockText(char *buf, size_t n) {
+  struct tm t;
+  if (!getLocalTime(&t, 0)) return false;          // 0 = jangan menunggu
+  const char *hari[] = {"Min","Sen","Sel","Rab","Kam","Jum","Sab"};
+  snprintf(buf, n, "%s %02d/%02d  %02d:%02d", hari[t.tm_wday],
+           t.tm_mday, t.tm_mon + 1, t.tm_hour, t.tm_min);
+  return true;
+}
+
 void drawHeader() {
+  gfx->fillRect(0, 0, gfx->width(), 22, COL_BG);
   drawText(u8g2_font_helvB10_tf, COL_ACCENT, 12, 16, CITY_NAME);
-  char buf[24];
+  char buf[32];
+  if (clockText(buf, sizeof(buf)))
+    drawTextCenter(u8g2_font_helvB10_tf, COL_WHITE, 210, 16, buf);
   snprintf(buf, sizeof(buf), "Update %s", wx.updated);
   drawTextRight(u8g2_font_helvR08_tf, COL_GRAY, 396, 15, buf);
   gfx->fillCircle(408, 11, 3, online ? COL_OK : COL_ERR);   // status koneksi
   gfx->drawFastHLine(10, 22, 400, COL_CARD);
+}
+
+// ===================== HALAMAN 2: UV, UDARA, GRAFIK HUJAN =====================
+const char* uvDesc(float u) {
+  if (u < 3) return "Rendah";
+  if (u < 6) return "Sedang";
+  if (u < 8) return "Tinggi";
+  if (u < 11) return "Sgt tinggi";
+  return "Ekstrem";
+}
+const char* aqiDesc(int a) {
+  if (a < 0) return "Tidak ada";
+  if (a <= 50) return "Baik";
+  if (a <= 100) return "Sedang";
+  if (a <= 150) return "Sensitif";
+  if (a <= 200) return "Tdk sehat";
+  if (a <= 300) return "Sgt buruk";
+  return "Berbahaya";
+}
+void drawStat(int y, uint16_t col, const char *label, const char *value, const char *desc) {
+  gfx->fillRoundRect(10, y, 150, 52, 8, COL_CARD);
+  gfx->fillRoundRect(10, y + 8, 3, 36, 1, col);
+  drawText(u8g2_font_helvR08_tf, COL_GRAY, 20, y + 14, label);
+  drawText(u8g2_font_helvB18_tf, COL_WHITE, 20, y + 42, value);
+  drawTextRight(u8g2_font_helvR10_tf, col, 152, y + 42, desc);
+}
+void drawPageExtra() {
+  char buf[32], label[32];
+  snprintf(buf, sizeof(buf), "%.1f", wx.uv);
+  drawStat(28, COL_TEMP, "INDEKS UV", buf, uvDesc(wx.uv));
+
+  if (wx.aqi >= 0) {
+    snprintf(buf, sizeof(buf), "%d", wx.aqi);
+    snprintf(label, sizeof(label), "AQI  |  PM2.5: %.0f", wx.pm25);
+  } else {
+    snprintf(buf, sizeof(buf), "--");
+    snprintf(label, sizeof(label), "AQI");
+  }
+  drawStat(84, COL_WIND, label, buf, aqiDesc(wx.aqi));
+
+  drawText(u8g2_font_helvR08_tf, COL_GRAY, 172, 36, "PELUANG HUJAN 12 JAM (%)");
+  const int base = 122, maxH = 68;
+  for (int i = 0; i < wx.graphCount; i++) {
+    int x = 174 + i * 20, p = wx.graph[i];
+    int h = max(2, p * maxH / 100);
+    gfx->fillRect(x, base - h, 14, h, p >= RAIN_THRESHOLD ? COL_RAIN : COL_HUM);
+    snprintf(buf, sizeof(buf), "%d", p);
+    drawTextCenter(u8g2_font_helvR08_tf, COL_WHITE, x + 7, base - h - 3, buf);
+    snprintf(buf, sizeof(buf), "%02d", (wx.graphStart + i) % 24);
+    drawTextCenter(u8g2_font_helvR08_tf, COL_GRAY, x + 7, 136, buf);
+  }
 }
 
 void drawLoading(const char *msg) {
@@ -279,6 +353,7 @@ void drawAll() {
     drawTextCenter(u8g2_font_helvB10_tf, COL_ERR, 210, 80, "Data belum tersedia");
     return;
   }
+  if (page == 1) { drawPageExtra(); return; }
 
   // --- kolom kiri: icon + deskripsi ---
   drawWeatherIcon(wx.code, wx.isDay, frameNo);
@@ -334,26 +409,18 @@ bool connectWiFi() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
-  Serial.printf("[WiFi] Menghubungkan ke %s\\n",WIFI_SSID);
+  Serial.printf("[WiFi] Menghubungkan ke %s\n",WIFI_SSID);
   WiFi.begin(WIFI_SSID,WIFI_PASS);
   WiFi.setTxPower(WIFI_POWER_8_5dBm);   // dipanggil SETELAH begin(); membantu board C3 kecil yang sulit konek
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(250);
   bool connected=WiFi.status()==WL_CONNECTED;
-  if(connected) Serial.printf("[WiFi] IP=%s RSSI=%d dBm\\n",WiFi.localIP().toString().c_str(),WiFi.RSSI());
-  else Serial.printf("[WiFi] Gagal, status=%d\\n",(int)WiFi.status());
+  if(connected) Serial.printf("[WiFi] IP=%s RSSI=%d dBm\n",WiFi.localIP().toString().c_str(),WiFi.RSSI());
+  else Serial.printf("[WiFi] Gagal, status=%d\n",(int)WiFi.status());
   return connected;
 }
 
-bool fetchWeather() {
-  if (!connectWiFi()) return false;
-
-  String url = "https://api.open-meteo.com/v1/forecast?latitude=" + String(LATITUDE, 4) +
-               "&longitude=" + String(LONGITUDE, 4) +
-               "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m"
-               "&hourly=precipitation_probability"
-               "&timezone=auto&forecast_days=1&wind_speed_unit=kmh";
-
+bool getJson(const String &url, JsonDocument &doc) {
   WiFiClientSecure client;
   client.setInsecure();
   HTTPClient http;
@@ -361,7 +428,6 @@ bool fetchWeather() {
   http.setTimeout(10000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   if (!http.begin(client, url)) return false;
-
   int code = http.GET();
   if (code != HTTP_CODE_OK) {
     Serial.printf("HTTP error: %d\n", code);
@@ -370,19 +436,40 @@ bool fetchWeather() {
   }
   String payload = http.getString();
   http.end();
+  DeserializationError err = deserializeJson(doc, payload);
+  if (err) Serial.printf("[JSON] %s\n", err.c_str());
+  return !err;
+}
 
-  JsonDocument filter;
-  filter["current"] = true;
-  filter["hourly"]["precipitation_probability"] = true;
+void fetchAir(Weather &n) {
+  String url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + String(LATITUDE, 4) +
+               "&longitude=" + String(LONGITUDE, 4) + "&current=us_aqi,pm2_5&timezone=auto";
+  JsonDocument doc;
+  if (!getJson(url, doc)) return;                  // gagal: pakai nilai lama
+  n.aqi  = doc["current"]["us_aqi"] | -1;
+  n.pm25 = doc["current"]["pm2_5"] | 0.0f;
+}
+
+// n berisi data sebelumnya, diperbarui jika berhasil
+bool fetchWeather(Weather &n) {
+  if (!connectWiFi()) return false;
+
+  String url = "https://api.open-meteo.com/v1/forecast?latitude=" + String(LATITUDE, 4) +
+               "&longitude=" + String(LONGITUDE, 4) +
+               "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,uv_index"
+               "&hourly=precipitation_probability"
+               "&timezone=auto&forecast_days=2&wind_speed_unit=kmh";
 
   JsonDocument doc;
-  DeserializationError jsonError=deserializeJson(doc,payload,DeserializationOption::Filter(filter));
-  if(jsonError){Serial.printf("[JSON] %s\\n",jsonError.c_str());return false;}
+  if (!getJson(url, doc)) return false;
 
   JsonObject cur = doc["current"];
   if (cur.isNull()) return false;
 
-  Weather n;
+  n.maxProbLeft = 0;
+  n.nextRainHour = -1;
+  n.nextRainProb = 0;
+  n.uv    = cur["uv_index"] | 0.0f;
   n.temp  = cur["temperature_2m"] | 0.0f;
   n.feels = cur["apparent_temperature"] | 0.0f;
   n.hum   = cur["relative_humidity_2m"] | 0;
@@ -406,25 +493,40 @@ bool fetchWeather() {
       n.nextRainProb = p;
     }
   }
+  n.graphStart = curHour;
+  n.graphCount = 0;
+  for (int h = curHour; h < (int)hp.size() && n.graphCount < GRAPH_HOURS; h++)
+    n.graph[n.graphCount++] = hp[h] | 0;
+
+  // Jam NTP, zona waktu mengikuti lokasi
+  configTime(doc["utc_offset_seconds"] | 25200L, 0, "pool.ntp.org", "time.google.com");
+  fetchAir(n);
   n.valid = true;
-  wx=n;
-  Serial.printf("[Cuaca] OK %.1f C, RH %d%%, peluang hujan maks %d%%\\n",wx.temp,wx.hum,wx.maxProbLeft);
+  Serial.printf("[Cuaca] OK %.1f C, RH %d%%, peluang hujan maks %d%%\n",n.temp,n.hum,n.maxProbLeft);
   return true;
 }
 
-// ===================== SETUP / LOOP =====================
-uint32_t lastTry = 0, interval = 0;
+// ===================== TASK JARINGAN =====================
+void networkTask(void *) {
+  static NetResult r;                              // static: hemat stack
+  for (;;) {
+    r.ok = fetchWeather(r.data);
+    xQueueOverwrite(netQueue, &r);
+    vTaskDelay(pdMS_TO_TICKS(r.ok ? REFRESH_MS : RETRY_MS));
+  }
+}
 
+// ===================== SETUP / LOOP =====================
 void setup() {
   Serial.begin(115200);
   delay(1200);
   Serial.println();
   Serial.println("=== WEATHER STATION BOOT ===");
-  Serial.printf("[BOOT] Reset reason: %d\\n", (int)esp_reset_reason());
+  Serial.printf("[BOOT] Reset reason: %d\n", (int)esp_reset_reason());
   backlightBegin(BL_BRIGHTNESS);
   bool displayOk=gfx->begin();
-  Serial.printf("[TFT] gfx->begin(): %s\\n",displayOk?"OK":"GAGAL");
-  Serial.printf("[TFT] Resolusi: %d x %d\\n",gfx->width(),gfx->height());
+  Serial.printf("[TFT] gfx->begin(): %s\n",displayOk?"OK":"GAGAL");
+  Serial.printf("[TFT] Resolusi: %d x %d\n",gfx->width(),gfx->height());
   gfx->setUTF8Print(false);
   iconReady = icon->begin(GFX_SKIP_OUTPUT_BEGIN);   // layar sudah di-begin di atas
   gfx->fillScreen(0xF800); delay(150);
@@ -432,25 +534,36 @@ void setup() {
   gfx->fillScreen(0x001F); delay(150);
 
   drawLoading("Menghubungkan WiFi...");
-  online = connectWiFi();
-  drawLoading(online ? "Mengambil data cuaca..." : "WiFi gagal, mencoba lagi...");
 
-  online = fetchWeather();
-  drawAll();
-  lastTry = millis();
-  interval = online ? REFRESH_MS : RETRY_MS;
+  netQueue = xQueueCreate(1, sizeof(NetResult));
+  xTaskCreate(networkTask, "net", 12288, nullptr, 1, nullptr);
 }
 
 void loop() {
-  if (millis() - lastTry >= interval) {
-    lastTry = millis();
-    bool wasOnline = online;
-    online = fetchWeather();
-    interval = online ? REFRESH_MS : RETRY_MS;
-    if (online || wasOnline) drawAll();   // saat tetap offline, layar tidak digambar ulang
+  static NetResult r;
+  static uint32_t lastFrame = 0, lastPage = 0, lastClock = 0;
+  static char shown[32] = "";
+
+  if (xQueueReceive(netQueue, &r, 0) == pdTRUE) {
+    bool redraw = r.ok || online || !wx.valid;     // tetap offline: tidak digambar ulang
+    online = r.ok;
+    if (r.ok) wx = r.data;
+    if (redraw) drawAll();
   }
-  static uint32_t lastFrame = 0;
-  if (wx.valid && millis() - lastFrame >= FRAME_MS) {
+  if (wx.valid && millis() - lastPage >= PAGE_MS) {
+    lastPage = millis();
+    page = !page;
+    drawAll();
+  }
+  if (millis() - lastClock >= 1000) {              // header hanya saat menit berubah
+    lastClock = millis();
+    char now[32];
+    if (wx.valid && clockText(now, sizeof(now)) && strcmp(now, shown) != 0) {
+      strcpy(shown, now);
+      drawHeader();
+    }
+  }
+  if (wx.valid && page == 0 && millis() - lastFrame >= FRAME_MS) {
     lastFrame = millis();
     drawWeatherIcon(wx.code, wx.isDay, ++frameNo);
   }
