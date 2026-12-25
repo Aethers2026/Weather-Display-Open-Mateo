@@ -208,6 +208,8 @@ void drawTextRight(const uint8_t *font, uint16_t col, int rx, int y, const char 
   drawText(font, col, rx - textW(s), y, s);
 }
 
+#include "ota.h"
+
 // ===================== KODE CUACA =====================
 const char* weatherDesc(int c) {
   if (c == 0) return "Cerah";
@@ -720,7 +722,12 @@ void networkTask(void *) {
   for (;;) {
     r.ok = fetchWeather(r.data);
     xQueueOverwrite(netQueue, &r);
-    vTaskDelay(pdMS_TO_TICKS(r.ok ? REFRESH_MS : RETRY_MS));
+    checkUpdate();
+    uint32_t t0 = millis(), tunggu = r.ok ? REFRESH_MS : RETRY_MS;
+    while (otaState != OTA_NONE || millis() - t0 < tunggu) {
+      if (otaState == OTA_RUN) runUpdate();
+      vTaskDelay(pdMS_TO_TICKS(100));
+    }
   }
 }
 
@@ -731,6 +738,7 @@ void setup() {
   Serial.println();
   Serial.println("=== WEATHER STATION BOOT ===");
   Serial.printf("[BOOT] Reset reason: %d\n", (int)esp_reset_reason());
+  pinMode(BOOT_PIN, INPUT_PULLUP);
   backlightBegin(BL_BRIGHTNESS);
   bool displayOk=gfx->begin();
   Serial.printf("[TFT] gfx->begin(): %s\n",displayOk?"OK":"GAGAL");
@@ -752,6 +760,8 @@ void loop() {
   static NetResult r;
   static uint32_t lastFrame = 0, lastPage = 0, lastClock = 0;
   static char shown[32] = "";
+
+  if (otaLoop()) return;
 
   if (xQueueReceive(netQueue, &r, 0) == pdTRUE) {
     bool redraw = r.ok || online || !wx.valid;     // tetap offline: tidak digambar ulang
