@@ -107,7 +107,7 @@ void updateAutoBrightness() {
   if (lastBrightness != (int8_t)target) {
     backlightSet(target);
     lastBrightness = target;
-    Serial.printf("[BACKLIGHT] %02d:%02d -> brightness %u\\n",
+    Serial.printf("[BACKLIGHT] %02d:%02d -> brightness %u\n",
                   t.tm_hour, t.tm_min, target);
   }
 }
