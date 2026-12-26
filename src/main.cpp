@@ -105,14 +105,14 @@ const uint16_t COL_ERR    = RGB(255, 90, 90);
 struct Item { const char *key, *label, *unit; uint8_t dec; };
 
 const Item CUR[] = {
-  // Atmosfer
-  {"dew_point_2m","TITIK EMBUN","C",1}, {"precipitation","CURAH HUJAN","mm",1}, {"rain","HUJAN","mm",1},
-  {"showers","HUJAN LOKAL","mm",1}, {"cloud_cover","AWAN TOTAL","%",0}, {"visibility","JARAK PANDANG","m",0},
-  {"pressure_msl","TEKANAN LAUT","hPa",0}, {"surface_pressure","TEKANAN DARAT","hPa",0}, {"cape","ENERGI BADAI","J/kg",0},
+  // Hujan, udara, tekanan
+  {"dew_point_2m","RASA UDARA","C",1}, {"precipitation","TOTAL HUJAN","mm",1}, {"rain","HUJAN MERATA","mm",1},
+  {"showers","HUJAN SESAAT","mm",1}, {"cloud_cover","LANGIT","%",0}, {"visibility","PANDANGAN","km",1},
+  {"pressure_msl","TEKANAN UDARA","hPa",0}, {"surface_pressure","TEKANAN DI SINI","hPa",0}, {"cape","PELUANG BADAI","J/kg",0},
   // Awan, angin, matahari
   {"cloud_cover_low","AWAN RENDAH","%",0}, {"cloud_cover_mid","AWAN SEDANG","%",0}, {"cloud_cover_high","AWAN TINGGI","%",0},
-  {"wind_direction_10m","ARAH ANGIN","der",0}, {"wind_gusts_10m","HEMBUSAN","km/j",0}, {"wind_speed_80m","ANGIN 80 m","km/j",0},
-  {"wind_speed_120m","ANGIN 120 m","km/j",0}, {"shortwave_radiation","RADIASI","W/m2",0}, {"uv_index_clear_sky","UV TANPA AWAN","",1},
+  {"wind_direction_10m","ANGIN DARI","der",0}, {"wind_gusts_10m","ANGIN SESAAT","km/j",0}, {"wind_speed_80m","ANGIN DI 80 m","km/j",0},
+  {"wind_speed_120m","ANGIN DI 120 m","km/j",0}, {"shortwave_radiation","SINAR MATAHARI","W/m2",0}, {"uv_index_clear_sky","UV JIKA CERAH","",1},
 };
 const int N_CUR = sizeof(CUR) / sizeof(CUR[0]);   // 2 halaman x 9
 
@@ -368,22 +368,56 @@ void drawPageExtra() {
 // ===================== HALAMAN DATA (GRID 3 x 3) =====================
 const int PAGE_COUNT = 4;      // utama, UV+hujan, 2 halaman data
 
-void drawCell(int i, const char *label, const char *value) {
+// Terjemahkan angka jadi kata sehari-hari (batasnya perkiraan kasar).
+// nullptr = tidak ada istilah yang pas, tampilkan angkanya saja.
+const char* describe(const char *key, float v) {
+  String k(key);
+  if (k == "dew_point_2m")
+    return v < 18 ? "Nyaman" : v < 22 ? "Agak lembap" : v < 25 ? "Gerah" : "Sangat gerah";
+  if (k == "precipitation" || k == "rain" || k == "showers")
+    return v < 0.05f ? "Tidak ada" : v < 0.7f ? "Ringan" : v < 2 ? "Sedang" : "Lebat";
+  if (k.startsWith("cloud_cover"))
+    return v < 10 ? "Bersih" : v < 40 ? "Sedikit" : v < 70 ? "Sebagian" : v < 90 ? "Banyak" : "Tertutup";
+  if (k == "visibility")
+    return v >= 10000 ? "Jelas" : v >= 5000 ? "Cukup jelas" : v >= 1000 ? "Agak buram" : "Buram";
+  if (k == "pressure_msl")
+    return v < 1008 ? "Rendah" : v <= 1015 ? "Normal" : "Tinggi";
+  if (k == "cape")
+    return v < 1000 ? "Kecil" : v < 2500 ? "Sedang" : "Besar";
+  if (k == "wind_direction_10m") {
+    static const char *arah[] = {"Utara","Timur Laut","Timur","Tenggara",
+                                 "Selatan","Barat Daya","Barat","Barat Laut"};
+    return arah[(int)((v + 22.5f) / 45) % 8];
+  }
+  if (k.startsWith("wind_"))
+    return v < 6 ? "Tenang" : v < 20 ? "Sepoi-sepoi" : v < 39 ? "Sedang" : v < 62 ? "Kencang" : "Bahaya";
+  if (k == "shortwave_radiation")
+    return v < 10 ? "Tidak ada" : v < 200 ? "Lemah" : v < 500 ? "Sedang" : v < 800 ? "Terik" : "Menyengat";
+  if (k == "uv_index_clear_sky") return uvDesc(v);
+  return nullptr;
+}
+
+// Kata besar di kiri, angka aslinya kecil di kanan
+void drawCell(int i, const char *label, const char *value, const char *num) {
   int x = 10 + (i % 3) * 136, y = 26 + (i / 3) * 39;
   gfx->fillRoundRect(x, y, 132, 36, 6, COL_CARD);
   drawText(u8g2_font_helvR08_tf, COL_GRAY, x + 8, y + 13, label);
   drawText(u8g2_font_helvB10_tf, COL_WHITE, x + 8, y + 30, value);
+  if (num) drawTextRight(u8g2_font_helvR08_tf, COL_GRAY, x + 126, y + 30, num);
   delay(35);                                       // efek muncul berurutan
 }
 void drawPageData(int p) {
-  char buf[24];
+  char num[24];
   int from = (p - 2) * 9;
   for (int i = 0; i < 9 && from + i < N_CUR; i++) {
     const Item &it = CUR[from + i];
     float v = wx.cur[from + i];
-    if (isnan(v)) snprintf(buf, sizeof(buf), "--");
-    else snprintf(buf, sizeof(buf), "%.*f %s", it.dec, v, it.unit);
-    drawCell(i, it.label, buf);
+    if (isnan(v)) { drawCell(i, it.label, "--", nullptr); continue; }
+    float shown = strcmp(it.key, "visibility") == 0 ? v / 1000 : v;   // meter -> km
+    if (strcmp(it.key, "wind_direction_10m") == 0) snprintf(num, sizeof(num), "%.0f", v);
+    else snprintf(num, sizeof(num), "%.*f %s", it.dec, shown, it.unit);
+    const char *word = describe(it.key, v);
+    drawCell(i, it.label, word ? word : num, word ? num : nullptr);
   }
 }
 
@@ -522,9 +556,9 @@ void drawAll() {
   if (wx.rainingNow)
     snprintf(buf, sizeof(buf), "Sedang hujan");
   else if (wx.nextRainHour >= 0)
-    snprintf(buf, sizeof(buf), "%02d:00 - %d%%", wx.nextRainHour, wx.nextRainProb);
+    snprintf(buf, sizeof(buf), "Jam %02d.00 (%d%%)", wx.nextRainHour, wx.nextRainProb);
   else
-    snprintf(buf, sizeof(buf), "Aman - %d%%", wx.maxProbLeft);
+    snprintf(buf, sizeof(buf), "Kecil (%d%%)", wx.maxProbLeft);
   drawTile(tx, 104, tw, th, COL_RAIN, 2, "PERKIRAAN HUJAN", buf);
 }
 
