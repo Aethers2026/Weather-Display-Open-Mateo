@@ -84,7 +84,33 @@ void backlightBegin(uint8_t duty) {
   ledcWrite(0, duty);
 #endif
 }
-const uint8_t BL_BRIGHTNESS = 100;               // 0-255
+// Jadwal brightness berdasarkan waktu lokal dari NTP/Open-Meteo (timezone=auto).
+const uint8_t BL_DAY_BRIGHTNESS   = 120;           // 05:00-21:59
+const uint8_t BL_NIGHT_BRIGHTNESS = 50;            // 22:00-04:59
+
+void backlightSet(uint8_t duty) {
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
+  ledcWrite(TFT_BL, duty);                         // API core 3.x: berbasis pin
+#else
+  ledcWrite(0, duty);                              // API core 2.x: berbasis channel
+#endif
+}
+
+void updateAutoBrightness() {
+  static int8_t lastBrightness = -1;
+  struct tm t;
+  if (!getLocalTime(&t, 0)) return;                // tunggu waktu NTP tersedia
+
+  uint8_t target = (t.tm_hour >= 5 && t.tm_hour < 22)
+                     ? BL_DAY_BRIGHTNESS
+                     : BL_NIGHT_BRIGHTNESS;
+  if (lastBrightness != (int8_t)target) {
+    backlightSet(target);
+    lastBrightness = target;
+    Serial.printf("[BACKLIGHT] %02d:%02d -> brightness %u\\n",
+                  t.tm_hour, t.tm_min, target);
+  }
+}
 
 // ===================== WARNA =====================
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
@@ -757,7 +783,7 @@ void setup() {
   Serial.println("=== WEATHER STATION BOOT ===");
   Serial.printf("[BOOT] Reset reason: %d\n", (int)esp_reset_reason());
   pinMode(BOOT_PIN, INPUT_PULLUP);
-  backlightBegin(BL_BRIGHTNESS);
+  backlightBegin(BL_NIGHT_BRIGHTNESS); // tingkat aman sementara sebelum waktu NTP tersedia
   bool displayOk=gfx->begin();
   Serial.printf("[TFT] gfx->begin(): %s\n",displayOk?"OK":"GAGAL");
   Serial.printf("[TFT] Resolusi: %d x %d\n",gfx->width(),gfx->height());
@@ -777,6 +803,13 @@ void loop() {
   static char shown[32] = "";
 
   if (otaLoop()) return;
+
+  // Periksa berkala; perubahan PWM hanya dikirim saat berpindah jadwal.
+  static uint32_t lastBrightnessCheck = 0;
+  if (millis() - lastBrightnessCheck >= 1000) {
+    lastBrightnessCheck = millis();
+    updateAutoBrightness();
+  }
 
   if (xQueueReceive(netQueue, &r, 0) == pdTRUE) {
     bool redraw = r.ok || (online && wx.valid);    // tetap offline: tidak digambar ulang
