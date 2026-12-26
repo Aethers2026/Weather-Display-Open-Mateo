@@ -132,6 +132,7 @@ struct Weather {
   int   aqi = -1;            // US AQI, -1 = belum ada data
   int   graphStart = 0, graphCount = 0;
   uint8_t graph[GRAPH_HOURS] = {0};
+  float hr[4][GRAPH_HOURS];    // perkiraan per jam untuk halaman grafik
 };
 Weather wx;                  // hanya dipakai loop() (tampilan)
 bool online = false;
@@ -366,7 +367,7 @@ void drawPageExtra() {
 }
 
 // ===================== HALAMAN DATA (GRID 3 x 3) =====================
-const int PAGE_COUNT = 4;      // utama, UV+hujan, 2 halaman data
+const int PAGE_COUNT = 7;      // utama, UV+hujan, 4 grafik, 1 halaman kotak
 
 // Terjemahkan angka jadi kata sehari-hari (batasnya perkiraan kasar).
 // nullptr = tidak ada istilah yang pas, tampilkan angkanya saja.
@@ -406,18 +407,73 @@ void drawCell(int i, const char *label, const char *value, const char *num) {
   if (num) drawTextRight(u8g2_font_helvR08_tf, COL_GRAY, x + 126, y + 30, num);
   delay(35);                                       // efek muncul berurutan
 }
-void drawPageData(int p) {
+// Siapkan kata + angka untuk satu data
+void formatItem(int idx, char *num, size_t n, const char **word) {
+  const Item &it = CUR[idx];
+  float v = wx.cur[idx];
+  *word = nullptr;
+  if (isnan(v)) { snprintf(num, n, "--"); return; }
+  float shown = strcmp(it.key, "visibility") == 0 ? v / 1000 : v;   // meter -> km
+  if (strcmp(it.key, "wind_direction_10m") == 0) snprintf(num, n, "%.0f der", v);
+  else snprintf(num, n, "%.*f %s", it.dec, shown, it.unit);
+  *word = describe(it.key, v);
+}
+
+// ===================== HALAMAN GRAFIK: 2 KOTAK + PERKIRAAN 12 JAM =====================
+struct Chart {
+  const char *key, *title;
+  float minTop, div;           // skala minimal, pembagi angka di atas batang
+  uint8_t dec, boxA, boxB;     // desimal, indeks CUR untuk 2 kotak
+};
+const Chart CHART[4] = {
+  {"precipitation",  "CURAH HUJAN 12 JAM (mm)",        2,    1,   1, 2,  3},
+  {"cloud_cover",    "AWAN TOTAL 12 JAM (%)",          100,  1,   0, 5,  16},
+  {"wind_gusts_10m", "ANGIN SESAAT 12 JAM (km/j)",     20,   1,   0, 12, 17},
+  {"cape",           "PELUANG BADAI 12 JAM (x100 J/kg)", 1000, 100, 0, 6,  7},
+};
+
+void drawBox(int y, int idx) {
   char num[24];
-  int from = (p - 2) * 9;
-  for (int i = 0; i < 9 && from + i < N_CUR; i++) {
-    const Item &it = CUR[from + i];
-    float v = wx.cur[from + i];
-    if (isnan(v)) { drawCell(i, it.label, "--", nullptr); continue; }
-    float shown = strcmp(it.key, "visibility") == 0 ? v / 1000 : v;   // meter -> km
-    if (strcmp(it.key, "wind_direction_10m") == 0) snprintf(num, sizeof(num), "%.0f", v);
-    else snprintf(num, sizeof(num), "%.*f %s", it.dec, shown, it.unit);
-    const char *word = describe(it.key, v);
-    drawCell(i, it.label, word ? word : num, word ? num : nullptr);
+  const char *word;
+  formatItem(idx, num, sizeof(num), &word);
+  gfx->fillRoundRect(10, y, 150, 52, 8, COL_CARD);
+  drawText(u8g2_font_helvR08_tf, COL_GRAY, 20, y + 13, CUR[idx].label);
+  drawText(u8g2_font_helvB14_tf, COL_WHITE, 20, y + 33, word ? word : num);
+  if (word) drawText(u8g2_font_helvR08_tf, COL_GRAY, 20, y + 47, num);
+}
+
+void drawPageChart(int c) {
+  const Chart &ch = CHART[c];
+  drawBox(28, ch.boxA);
+  drawBox(84, ch.boxB);
+  drawText(u8g2_font_helvR08_tf, COL_GRAY, 172, 36, ch.title);
+  float top = ch.minTop;
+  for (int i = 0; i < wx.graphCount; i++)
+    if (!isnan(wx.hr[c][i]) && wx.hr[c][i] > top) top = wx.hr[c][i];
+  const int base = 122, maxH = 68;
+  char buf[16];
+  for (int i = 0; i < wx.graphCount; i++) {
+    int x = 174 + i * 20;
+    float v = wx.hr[c][i];
+    int h = isnan(v) ? 2 : max(2, (int)(v * maxH / top));
+    gfx->fillRect(x, base - h, 14, h, COL_HUM);
+    if (isnan(v)) snprintf(buf, sizeof(buf), "-");
+    else snprintf(buf, sizeof(buf), "%.*f", (v > 0 ? ch.dec : 0), v / ch.div);
+    drawTextCenter(u8g2_font_helvR08_tf, COL_WHITE, x + 7, base - h - 3, buf);
+    snprintf(buf, sizeof(buf), "%02d", (wx.graphStart + i) % 24);
+    drawTextCenter(u8g2_font_helvR08_tf, COL_GRAY, x + 7, 136, buf);
+    delay(30);
+  }
+}
+
+// Data yang tidak punya halaman grafik
+void drawPageData() {
+  static const uint8_t SISA[] = {0, 9, 10, 11, 14, 15};
+  for (int i = 0; i < 6; i++) {
+    char num[24];
+    const char *word;
+    formatItem(SISA[i], num, sizeof(num), &word);
+    drawCell(i, CUR[SISA[i]].label, word ? word : num, word ? num : nullptr);
   }
 }
 
@@ -513,7 +569,8 @@ void drawAll() {
   gfx->fillScreen(COL_BG);
   drawHeader();
   if (page == 1) { drawPageExtra(); return; }
-  if (page >= 2) { drawPageData(page); return; }
+  if (page >= 2 && page <= 5) { drawPageChart(page - 2); return; }
+  if (page == 6) { drawPageData(); return; }
 
   // --- kolom kiri: icon + deskripsi ---
   drawWeatherIcon(wx.code, wx.isDay, frameNo);
@@ -623,7 +680,7 @@ bool fetchWeather(Weather &n) {
   String url = "https://api.open-meteo.com/v1/forecast?latitude=" + String(LATITUDE, 4) +
                "&longitude=" + String(LONGITUDE, 4) +
                "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,uv_index," + joinKeys(CUR, N_CUR) +
-               "&hourly=precipitation_probability"
+               "&hourly=precipitation_probability,precipitation,cloud_cover,wind_gusts_10m,cape"
                "&timezone=auto&forecast_days=2&wind_speed_unit=kmh";
 
   JsonDocument doc;
@@ -663,7 +720,11 @@ bool fetchWeather(Weather &n) {
   n.graphStart = curHour;
   n.graphCount = 0;
   for (int h = curHour; h < (int)hp.size() && n.graphCount < GRAPH_HOURS; h++)
+  {
+    for (int c = 0; c < 4; c++)
+      n.hr[c][n.graphCount] = doc["hourly"][CHART[c].key][h] | NAN;
     n.graph[n.graphCount++] = hp[h] | 0;
+  }
 
   // Jam NTP, zona waktu mengikuti lokasi
   configTime(doc["utc_offset_seconds"] | 25200L, 0, "pool.ntp.org", "time.google.com");
