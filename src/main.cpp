@@ -86,7 +86,7 @@ void backlightBegin(uint8_t duty) {
 }
 // Jadwal brightness berdasarkan waktu lokal dari NTP/Open-Meteo (timezone=auto).
 const uint8_t BL_DAY_BRIGHTNESS   = 120;           // 05:00-21:59
-const uint8_t BL_NIGHT_BRIGHTNESS = 50;            // 22:00-04:59
+const uint8_t BL_NIGHT_BRIGHTNESS = 25;            // 22:00-04:59
 
 void backlightSet(uint8_t duty) {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
