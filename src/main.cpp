@@ -57,7 +57,7 @@ const int      GRAPH_HOURS = 12;
 // Jika gambar bergeser / ada garis kosong, ubah offset di bawah ini.
 #define PANEL_W      142
 #define PANEL_H      428
-#define ROTATION     2
+#define ROTATION     1
 #define COL_OFFSET1  12
 #define ROW_OFFSET1  0
 #define COL_OFFSET2  14
