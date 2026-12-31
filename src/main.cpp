@@ -324,7 +324,7 @@ bool clockText(char *buf, size_t n) {
 
 void drawHeader() {
   gfx->fillRect(0, 0, gfx->width(), 22, COL_BG);
-  //drawText(u8g2_font_helvB10_tf, COL_ACCENT, 12, 16, CITY_NAME);
+  drawText(u8g2_font_helvB10_tf, COL_ACCENT, 12, 16, CITY_NAME);
   char buf[32];
   if (clockText(buf, sizeof(buf)))
     drawTextCenter(u8g2_font_helvB10_tf, COL_WHITE, 210, 16, buf);
